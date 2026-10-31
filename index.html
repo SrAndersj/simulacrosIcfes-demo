@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Simulacros Química</title>
+<title>Simulacros ICFES · Ciencias Naturales</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -910,7 +910,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <div id="screen-login" class="screen">
   <div class="login-box">
     <div style="font-size:52px;margin-bottom:20px">🧪</div>
-    <div class="login-titulo">Simulacros<br>Química</div>
+    <div class="login-titulo">Simulacros ICFES<br>Ciencias Naturales</div>
     <div class="login-sub">Inicia sesión para practicar, ganar XP y desbloquear logros</div>
     <button class="btn-google" id="btn-google" onclick="loginGoogle()">
       <svg viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
@@ -922,7 +922,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <!-- INICIO -->
 <div id="screen-inicio" class="screen">
   <nav class="navbar">
-    <div class="navbar-logo">Simulacros Química</div>
+    <div class="navbar-logo">Simulacros ICFES · Ciencias Naturales</div>
     <div class="navbar-user">
       <div class="navbar-pill" id="nav-racha" style="color:var(--orange)">🔥 0</div>
       <div class="navbar-pill" id="nav-xp" style="color:var(--gold)">⚡ 0 XP</div>
@@ -933,13 +933,15 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
       <button class="btn-salir" onclick="mostrar('avatar')" title="Mi avatar" style="color:#ff6b9d;border-color:rgba(255,107,157,0.4)">🎭</button>
       <button class="btn-salir" id="nav-compartir-btn" onclick="mostrar('compartir')" title="Compartir simulacro por link" style="color:var(--green);border-color:rgba(52,211,153,0.4)">📤</button>
       <button class="btn-salir" id="nav-admin-btn" onclick="mostrar('admin')" title="Panel de admin" style="color:#ff6b9d;border-color:rgba(255,107,157,0.4);display:none">🛠️</button>
+      <button class="btn-salir" id="nav-accesos-btn" onclick="mostrar('accesos')" title="Accesos y pagos" style="color:var(--gold);border-color:rgba(251,191,36,0.4);display:none">🔑</button>
       <img class="navbar-avatar" id="nav-avatar" src="" onclick="mostrar('dashboard')" title="Mi progreso">
       <button class="btn-salir" onclick="cerrarSesion()">Salir</button>
     </div>
   </nav>
   <div class="inicio-body">
     <h1 class="hero-title">Experimenta y<br><span>aprueba</span></h1>
-    <p class="hero-sub">Prepárate para el ICFES: gana XP, sube de nivel y domina la química</p>
+    <p class="hero-sub">Prepárate para el ICFES: gana XP, sube de nivel y domina las ciencias naturales</p>
+    <div id="aviso-sin-acceso" class="error-msg" style="display:none;max-width:600px;width:100%;margin-bottom:16px;text-align:center"></div>
     <div class="modos">
       <div class="modo-card" onclick="seleccionarModo('completo')">
         <div class="modo-icon">⚗️</div>
@@ -1016,7 +1018,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   </div>
 </div>
 
-<!-- ADMIN (solo jhonnatan.castano@gmail.com) -->
+<!-- ADMIN (solo admin) -->
 <div id="screen-admin" class="screen">
   <nav class="navbar">
     <div class="navbar-logo">🛠️ Panel Admin</div>
@@ -1216,6 +1218,12 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   <div class="inv-box" id="inv-fin-box"></div>
 </div>
 
+<!-- ACCESOS (solo admin) -->
+<div id="screen-accesos" class="screen">
+  <nav class="navbar"><div class="navbar-logo">🔑 Accesos y pagos</div><div class="navbar-user"><button class="btn-salir" onclick="mostrar('inicio')">← Volver</button></div></nav>
+  <div class="cmp-body" id="accesos-content"></div>
+</div>
+
 <!-- COMPARTIR (solo admin) -->
 <div id="screen-compartir" class="screen">
   <nav class="navbar">
@@ -1296,8 +1304,8 @@ let perfilCargandoPromise = null;
 
 // ── ADMIN ──
 // Solo este email puede subir imágenes de refuerzo
-const ADMIN_EMAIL = 'jhonnatan.castano@gmail.com';
-function esAdmin(){ return usuarioActual?.email === ADMIN_EMAIL; }
+let _esAdmin = false;
+function esAdmin(){ return _esAdmin; }
 
 // Link compartido: https://tusitio/?s=TOKEN  → modo invitado, sin login
 const SHARE_TOKEN = new URLSearchParams(window.location.search).get('s');
@@ -1976,7 +1984,7 @@ function toast(msg, icon='🎉'){ document.getElementById('t-msg').textContent=m
 
 
 // ── PANTALLAS ──
-function mostrar(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('screen-'+id).classList.add('active'); if(id==='dashboard')cargarDashboard(); if(id==='ranking')cargarRanking(); if(id==='refuerzo')cargarRefuerzo(); if(id==='evolucion')cargarEvolucion(); if(id==='admin')cargarAdmin(); if(id==='avatar')cargarAvatarScreen(); if(id==='compartir')cargarCompartir(); window.scrollTo(0,0); }
+function mostrar(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('screen-'+id).classList.add('active'); if(id==='dashboard')cargarDashboard(); if(id==='ranking')cargarRanking(); if(id==='refuerzo')cargarRefuerzo(); if(id==='evolucion')cargarEvolucion(); if(id==='admin')cargarAdmin(); if(id==='avatar')cargarAvatarScreen(); if(id==='compartir')cargarCompartir(); if(id==='accesos')cargarAccesos(); if(id==='inicio')chequearAcceso(); window.scrollTo(0,0); }
 
 // ════════════════════════════════════════════════
 // AUTENTICACIÓN - flujo unificado y a prueba de races
@@ -1994,14 +2002,16 @@ async function aplicarSesion(session, source) {
       return;
     }
     usuarioActual = session.user;
+    try{ const {data:_a} = await db.rpc('es_admin'); _esAdmin = (_a===true); }catch(e){ _esAdmin=false; }
     const av = session.user.user_metadata?.avatar_url || '';
     document.getElementById('nav-avatar').src = av;
 
     // Mostrar botón de admin solo si es el admin
     const btnAdmin = document.getElementById('nav-admin-btn');
     if(btnAdmin) btnAdmin.style.display = esAdmin() ? '' : 'none';
+    const btnAcc = document.getElementById('nav-accesos-btn'); if(btnAcc) btnAcc.style.display = esAdmin() ? '' : 'none';
     const btnCmp = document.getElementById('nav-compartir-btn');
-    if(btnCmp) btnCmp.style.display = '';
+    if(btnCmp) btnCmp.style.display = esAdmin() ? '' : 'none';
 
     // Cargar perfil una sola vez aunque se llame varias veces en paralelo
     try {
@@ -2021,7 +2031,7 @@ async function aplicarSesion(session, source) {
     bootCompletado = true;
   } else {
     // No hay sesión
-    usuarioActual = null;
+    usuarioActual = null; _esAdmin = false;
     perfilActual = null;
     mostrar('login');
     bootCompletado = true;
@@ -2754,7 +2764,7 @@ async function empezar(){
 
 async function cargarCompleto(simId, desdePregunta = 1){
   const {data:bl}=await db.from('bloques').select('id').eq('simulacro_id',simId);
-  if(!bl?.length){mostrarError('Error cargando bloques');return;}
+  if(!bl?.length){mostrarError('No tienes acceso a este simulacro. Contacta al administrador.');return;}
   const {data:p,error}=await db.from('preguntas').select('*,bloques(id,bloque_num,situacion,imagen_url,simulacros(numero,titulo))').in('bloque_id',bl.map(b=>b.id)).order('numero');
   if(error){mostrarError('Error cargando preguntas');return;}
   // Filtrar desde la pregunta elegida
@@ -2772,7 +2782,7 @@ async function cargarAleatorio(){
 
   // 1. Traer todos los bloques y elegir N al azar
   const {data:bloques,error:e1}=await db.from('bloques').select('id');
-  if(e1 || !bloques?.length){mostrarError('Error cargando bloques');return;}
+  if(e1 || !bloques?.length){mostrarError('No tienes acceso a simulacros todavía. Contacta al administrador.');return;}
   const elegidos = [...bloques].sort(()=>Math.random()-0.5).slice(0, numBloques).map(b=>b.id);
 
   // 2. Traer TODAS las preguntas de esos bloques (con su situación)
@@ -3428,7 +3438,7 @@ async function guardarSesion(correctas,total,xpG,pct){
 
 // ────────────────────────────────────────────────────────────
 // PANEL ADMIN — Gestión de imágenes
-// Solo accesible para jhonnatan.castano@gmail.com
+// Solo accesible para admin
 // Permite subir 3 tipos de imágenes:
 //   1. Situación del bloque (columna bloques.imagen_url)
 //   2. Imagen de la pregunta (columna preguntas.imagen_url)
@@ -3745,7 +3755,7 @@ function recargarAdminActual(){
 
 // ────────────────────────────────────────────────────────────
 // REFUERZO MANUAL CON IMÁGENES
-// Solo el admin (jhonnatan.castano@gmail.com) puede subir/borrar.
+// Solo el admin (admin) puede subir/borrar.
 // Cualquier usuario ve las imágenes ya subidas.
 // ────────────────────────────────────────────────────────────
 
@@ -4711,7 +4721,7 @@ async function mostrarTimelinePregunta(pid){
 // ════════════════════════════════════════════════════════════════
 // SIMULACROS COMPARTIDOS
 //  · Invitados (link ?s=TOKEN): sin registro, solo escriben su nombre
-//  · Admin (jhonnatan.castano@gmail.com): crea links y ve estadísticas
+//  · Admin (admin): crea links y ve estadísticas
 // ════════════════════════════════════════════════════════════════
 function cmpStrip(h){ const d=document.createElement('div'); d.innerHTML=String(h||''); return (d.textContent||'').replace(/\s+/g,' ').trim(); }
 function cmpFmtT(s){ s=s||0; return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
@@ -5084,6 +5094,59 @@ function cmpCSV(){
   a.click();
 }
 
+
+// ═══ ACCESOS Y PAGOS ═══
+async function chequearAcceso(){
+  const av=document.getElementById('aviso-sin-acceso'); if(!av) return;
+  if(!usuarioActual||esAdmin()){ av.style.display='none'; return; }
+  const {count}=await db.from('simulacros').select('id',{count:'exact',head:true});
+  if(!count){ av.style.cssText='display:block;max-width:600px;width:100%;margin-bottom:16px;text-align:center;color:var(--gold);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)'; av.innerHTML='🔒 Aún no tienes acceso a simulacros.<br>Contacta al administrador para activarlo.'; }
+  else av.style.display='none';
+}
+let accData={usuarios:[],accesos:[],sims:[]};
+async function cargarAccesos(){
+  if(!esAdmin()) return;
+  const c=document.getElementById('accesos-content');
+  c.innerHTML='<div class="cargando"><div class="spinner"></div> Cargando...</div>';
+  const [u,a,s]=await Promise.all([db.rpc('admin_usuarios'),db.from('accesos').select('*'),db.from('simulacros').select('id,numero,titulo,categoria').order('numero')]);
+  if(u.error){ c.innerHTML='<div class="cargando">Error: '+escapeHtml(u.error.message)+'</div>'; return; }
+  accData={usuarios:u.data||[],accesos:a.data||[],sims:s.data||[]};
+  renderAccesos();
+}
+function accEtiqueta(x){
+  if(!x.categoria&&!x.simulacro_id) return '🌐 Todos los simulacros';
+  if(x.categoria) return '📚 Grupo: '+escapeHtml(x.categoria);
+  const s=accData.sims.find(z=>z.id===x.simulacro_id); return '📋 '+escapeHtml(s?s.titulo:'Simulacro '+x.simulacro_id);
+}
+function renderAccesos(){
+  const cats=[...new Set(accData.sims.map(s=>s.categoria).filter(Boolean))];
+  const opts='<option value="all">🌐 Todos los simulacros</option>'+cats.map(c=>`<option value="c:${escapeHtml(c)}">📚 Grupo: ${escapeHtml(c)}</option>`).join('')+accData.sims.map(s=>`<option value="s:${s.id}">📋 ${escapeHtml(s.titulo)}</option>`).join('');
+  const hoy=new Date().toISOString().slice(0,10);
+  document.getElementById('accesos-content').innerHTML=accData.usuarios.map(u=>{
+    const lista=accData.accesos.filter(x=>x.user_id===u.user_id).map(x=>{
+      const venc=x.vence&&x.vence<hoy;
+      return `<div class="cmp-item" style="padding:8px 0"><div>${accEtiqueta(x)}<div class="cmp-item-m" style="${venc?'color:var(--red)':''}">${x.vence?(venc?'Venció el ':'Vence el ')+x.vence:'Sin vencimiento'}</div></div><button class="cmp-btn del" onclick="accQuitar(${x.id})">Quitar</button></div>`;
+    }).join('')||'<div class="cmp-item-m">Sin accesos</div>';
+    return `<div class="cmp-card"><div class="cmp-item-t">${escapeHtml(u.nombre||'Sin nombre')}</div><div class="cmp-item-m">${escapeHtml(u.email||'')}</div><div style="margin:10px 0">${lista}</div>
+      <div class="cmp-row"><select id="acc-s-${u.user_id}" style="margin:0">${opts}</select><input type="date" class="inp" id="acc-v-${u.user_id}" style="margin:0"><button class="cmp-btn" onclick="accDar('${u.user_id}')">➕ Dar acceso</button></div>
+      <div class="cmp-btns" style="margin-top:8px"><button class="cmp-btn" onclick="accDias('${u.user_id}',30)">+30 días</button><button class="cmp-btn" onclick="accDias('${u.user_id}',90)">+90 días</button><button class="cmp-btn" onclick="accDias('${u.user_id}',365)">+1 año</button><button class="cmp-btn" onclick="accDias('${u.user_id}',0)">Sin vencimiento</button></div></div>`;
+  }).join('')||'<div class="cargando">Aún no hay usuarios.</div>';
+}
+function accDias(uid,d){ const i=document.getElementById('acc-v-'+uid); if(!d){ i.value=''; return; } const f=new Date(); f.setDate(f.getDate()+d); i.value=f.toISOString().slice(0,10); }
+async function accDar(uid){
+  const v=document.getElementById('acc-s-'+uid).value, f=document.getElementById('acc-v-'+uid).value||null;
+  const r={user_id:uid,categoria:null,simulacro_id:null,vence:f};
+  if(v.startsWith('c:')) r.categoria=v.slice(2); else if(v.startsWith('s:')) r.simulacro_id=parseInt(v.slice(2));
+  const {error}=await db.from('accesos').insert(r);
+  if(error){ toast(error.message,'⚠️'); return; }
+  toast('Acceso concedido','✅'); cargarAccesos();
+}
+async function accQuitar(id){
+  if(!confirm('¿Quitar este acceso?')) return;
+  const {error}=await db.from('accesos').delete().eq('id',id);
+  if(error){ toast(error.message,'⚠️'); return; }
+  cargarAccesos();
+}
 </script>
 </body>
 </html>
