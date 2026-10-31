@@ -2920,10 +2920,15 @@ function renderP(){
   }
   if(esNuevoBloque && bl?.situacion){
     bloqueActual=bl.id;
+    // Si la situación trae el marcador [[IMAGEN]], la imagen del bloque se coloca ahí.
+    // Si no lo trae, va al final (comportamiento anterior).
     const imgBloque = estadoImagen(bl.imagen_url) === 'imagen'
-      ? `<img src="${bl.imagen_url}" style="width:100%;margin-top:12px;border-radius:8px">`
+      ? `<img src="${bl.imagen_url}" style="width:100%;margin:12px 0;border-radius:8px">`
       : '';
-    hBl=`<div class="bloque-situacion" style="border-left-color:${colorBloque}"><div class="bloque-sit-titulo" style="color:${colorBloque}">📖 Situación · Bloque ${bloqueNum}</div>${bl.situacion}${imgBloque}</div>`;
+    const sitHtml = bl.situacion.includes('[[IMAGEN]]')
+      ? bl.situacion.replace('[[IMAGEN]]', () => imgBloque)
+      : bl.situacion + imgBloque;
+    hBl=`<div class="bloque-situacion" style="border-left-color:${colorBloque}"><div class="bloque-sit-titulo" style="color:${colorBloque}">📖 Situación · Bloque ${bloqueNum}</div>${sitHtml}</div>`;
   }
 
   // Orden VISUAL aleatorio. La letra real (A/B/C/D) se guarda como respuesta en BD.
@@ -3764,9 +3769,13 @@ function recargarAdminActual(){
 // Cualquier usuario ve las imágenes ya subidas.
 // ────────────────────────────────────────────────────────────
 
-// Comprime una imagen de archivo a JPG max 1200px de ancho, calidad 75%
+// Comprime una imagen a JPG (máx 1200px de ancho, calidad 78%), la sube a
+// Supabase Storage (bucket "imagenes") y devuelve su URL pública.
+// OJO: conserva el nombre "comprimirImagen" para que todos los botones de subida
+// sigan funcionando; ahora guardan una URL en vez de base64.
+const BUCKET_IMG = 'imagenes';
 async function comprimirImagen(file){
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = e => {
       const img = new Image();
@@ -3777,8 +3786,10 @@ async function comprimirImagen(file){
         const h = Math.round(img.height * ratio);
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); // fondo blanco (PNG con transparencia)
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(bl => bl ? resolve(bl) : reject(new Error('No se pudo comprimir')), 'image/jpeg', 0.78);
       };
       img.onerror = () => reject(new Error('Imagen no válida'));
       img.src = e.target.result;
@@ -3786,6 +3797,12 @@ async function comprimirImagen(file){
     reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
     reader.readAsDataURL(file);
   });
+  const nombre = `img/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+  const { error } = await db.storage.from(BUCKET_IMG).upload(nombre, blob, {
+    contentType: 'image/jpeg', cacheControl: '31536000', upsert: false
+  });
+  if(error) throw new Error('Storage: ' + error.message);
+  return db.storage.from(BUCKET_IMG).getPublicUrl(nombre).data.publicUrl;
 }
 
 // Abre el selector de archivos y sube la imagen al refuerzo de esa pregunta
