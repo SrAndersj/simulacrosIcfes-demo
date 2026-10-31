@@ -1221,7 +1221,10 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 <!-- ACCESOS (solo admin) -->
 <div id="screen-accesos" class="screen">
   <nav class="navbar"><div class="navbar-logo">🔑 Accesos y pagos</div><div class="navbar-user"><button class="btn-salir" onclick="mostrar('inicio')">← Volver</button></div></nav>
-  <div class="cmp-body" id="accesos-content"></div>
+  <div class="cmp-body">
+    <div class="evo-tabs" style="max-width:380px"><button class="evo-tab activo" data-acc="usuarios" onclick="accTab('usuarios')">👥 Usuarios</button><button class="evo-tab" data-acc="colegios" onclick="accTab('colegios')">🏫 Colegios</button></div>
+    <div id="accesos-content"></div>
+  </div>
 </div>
 
 <!-- COMPARTIR (solo admin) -->
@@ -1310,6 +1313,8 @@ function esAdmin(){ return _esAdmin; }
 // Link compartido: https://tusitio/?s=TOKEN  → modo invitado, sin login
 const SHARE_TOKEN = new URLSearchParams(window.location.search).get('s');
 let modoInvitado = false;
+const COLEGIO_TOKEN = new URLSearchParams(window.location.search).get('c');
+if(COLEGIO_TOKEN){ try{ localStorage.setItem('colegio_token', COLEGIO_TOKEN); }catch(e){} const ls=document.querySelector('#screen-login .login-sub'); if(ls) ls.textContent='Te invitaron a un grupo. Inicia sesión con Google para unirte y empezar.'; }
 
 // Detecta si el valor de imagen_url es:
 //   - 'imagen'        → URL real (http/https) o dataURL base64 listo para mostrar
@@ -5095,58 +5100,130 @@ function cmpCSV(){
 }
 
 
-// ═══ ACCESOS Y PAGOS ═══
+// ═══ ACCESOS, PAGOS Y COLEGIOS ═══
+async function unirsePendiente(){
+  let t=null; try{ t=localStorage.getItem('colegio_token'); }catch(e){}
+  if(!t||!usuarioActual) return;
+  try{ localStorage.removeItem('colegio_token'); }catch(e){}
+  if(esAdmin()) return;
+  const {data,error}=await db.rpc('unirse_colegio',{p_token:t});
+  if(error){ toast('Enlace de grupo no válido o desactivado','⚠️'); return; }
+  toast('Te uniste a '+data,'🏫');
+}
 async function chequearAcceso(){
+  await unirsePendiente();
   const av=document.getElementById('aviso-sin-acceso'); if(!av) return;
   if(!usuarioActual||esAdmin()){ av.style.display='none'; return; }
   const {count}=await db.from('simulacros').select('id',{count:'exact',head:true});
   if(!count){ av.style.cssText='display:block;max-width:600px;width:100%;margin-bottom:16px;text-align:center;color:var(--gold);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)'; av.innerHTML='🔒 Aún no tienes acceso a simulacros.<br>Contacta al administrador para activarlo.'; }
   else av.style.display='none';
 }
-let accData={usuarios:[],accesos:[],sims:[]};
+const acc={usuarios:[],accesos:[],colegios:[],miembros:[],sims:[],tab:'usuarios',filtro:'sin',q:'',lim:50,sel:new Set(),open:{},cargado:false};
+const hoyS=()=>new Date().toISOString().slice(0,10);
+const vig=v=>!v||v>=hoyS();
+const colLink=t=>window.location.origin+window.location.pathname+'?c='+t;
 async function cargarAccesos(){
   if(!esAdmin()) return;
   const c=document.getElementById('accesos-content');
-  c.innerHTML='<div class="cargando"><div class="spinner"></div> Cargando...</div>';
-  const [u,a,s]=await Promise.all([db.rpc('admin_usuarios'),db.from('accesos').select('*'),db.from('simulacros').select('id,numero,titulo,categoria').order('numero')]);
-  if(u.error){ c.innerHTML='<div class="cargando">Error: '+escapeHtml(u.error.message)+'</div>'; return; }
-  accData={usuarios:u.data||[],accesos:a.data||[],sims:s.data||[]};
-  renderAccesos();
+  if(!acc.cargado) c.innerHTML='<div class="cargando"><div class="spinner"></div> Cargando...</div>';
+  const [u,a,g,m,s]=await Promise.all([db.rpc('admin_usuarios'),db.from('accesos').select('*'),db.from('colegios').select('*').order('created_at',{ascending:false}),db.from('miembros_colegio').select('*'),db.from('simulacros').select('id,numero,titulo,categoria').order('numero')]);
+  const err=u.error||a.error||g.error||m.error;
+  if(err){ c.innerHTML='<div class="cargando">Error: '+escapeHtml(err.message)+'</div>'; return; }
+  Object.assign(acc,{usuarios:u.data||[],accesos:a.data||[],colegios:g.data||[],miembros:m.data||[],sims:s.data||[],cargado:true});
+  renderAcc();
 }
-function accEtiqueta(x){
-  if(!x.categoria&&!x.simulacro_id) return '🌐 Todos los simulacros';
-  if(x.categoria) return '📚 Grupo: '+escapeHtml(x.categoria);
-  const s=accData.sims.find(z=>z.id===x.simulacro_id); return '📋 '+escapeHtml(s?s.titulo:'Simulacro '+x.simulacro_id);
+function accTab(t){ acc.tab=t; document.querySelectorAll('[data-acc]').forEach(b=>b.classList.toggle('activo',b.dataset.acc===t)); renderAcc(); }
+function renderAcc(){ if(acc.tab==='usuarios') renderUsuarios(); else renderColegios(); }
+function accAlc(x){
+  if(x.categoria) return '📚 '+escapeHtml(x.categoria);
+  if(x.simulacro_id){ const s=acc.sims.find(z=>z.id===x.simulacro_id); return '📋 '+escapeHtml(s?s.titulo:'Simulacro '+x.simulacro_id); }
+  return '🌐 Todos';
 }
-function renderAccesos(){
-  const cats=[...new Set(accData.sims.map(s=>s.categoria).filter(Boolean))];
-  const opts='<option value="all">🌐 Todos los simulacros</option>'+cats.map(c=>`<option value="c:${escapeHtml(c)}">📚 Grupo: ${escapeHtml(c)}</option>`).join('')+accData.sims.map(s=>`<option value="s:${s.id}">📋 ${escapeHtml(s.titulo)}</option>`).join('');
-  const hoy=new Date().toISOString().slice(0,10);
-  document.getElementById('accesos-content').innerHTML=accData.usuarios.map(u=>{
-    const lista=accData.accesos.filter(x=>x.user_id===u.user_id).map(x=>{
-      const venc=x.vence&&x.vence<hoy;
-      return `<div class="cmp-item" style="padding:8px 0"><div>${accEtiqueta(x)}<div class="cmp-item-m" style="${venc?'color:var(--red)':''}">${x.vence?(venc?'Venció el ':'Vence el ')+x.vence:'Sin vencimiento'}</div></div><button class="cmp-btn del" onclick="accQuitar(${x.id})">Quitar</button></div>`;
-    }).join('')||'<div class="cmp-item-m">Sin accesos</div>';
-    return `<div class="cmp-card"><div class="cmp-item-t">${escapeHtml(u.nombre||'Sin nombre')}</div><div class="cmp-item-m">${escapeHtml(u.email||'')}</div><div style="margin:10px 0">${lista}</div>
-      <div class="cmp-row"><select id="acc-s-${u.user_id}" style="margin:0">${opts}</select><input type="date" class="inp" id="acc-v-${u.user_id}" style="margin:0"><button class="cmp-btn" onclick="accDar('${u.user_id}')">➕ Dar acceso</button></div>
-      <div class="cmp-btns" style="margin-top:8px"><button class="cmp-btn" onclick="accDias('${u.user_id}',30)">+30 días</button><button class="cmp-btn" onclick="accDias('${u.user_id}',90)">+90 días</button><button class="cmp-btn" onclick="accDias('${u.user_id}',365)">+1 año</button><button class="cmp-btn" onclick="accDias('${u.user_id}',0)">Sin vencimiento</button></div></div>`;
-  }).join('')||'<div class="cargando">Aún no hay usuarios.</div>';
+function accOpts(conCol){
+  const cats=[...new Set(acc.sims.map(s=>s.categoria).filter(Boolean))];
+  let o='<option value="all">🌐 Todos los simulacros</option>'+cats.map(c=>`<option value="c:${escapeHtml(c)}">📚 Grupo: ${escapeHtml(c)}</option>`).join('')+acc.sims.map(s=>`<option value="s:${s.id}">📋 ${escapeHtml(s.titulo)}</option>`).join('');
+  if(conCol) o+=acc.colegios.map(g=>`<option value="g:${g.id}">🏫 Colegio: ${escapeHtml(g.nombre)}</option>`).join('');
+  return o;
 }
-function accDias(uid,d){ const i=document.getElementById('acc-v-'+uid); if(!d){ i.value=''; return; } const f=new Date(); f.setDate(f.getDate()+d); i.value=f.toISOString().slice(0,10); }
-async function accDar(uid){
-  const v=document.getElementById('acc-s-'+uid).value, f=document.getElementById('acc-v-'+uid).value||null;
-  const r={user_id:uid,categoria:null,simulacro_id:null,vence:f};
-  if(v.startsWith('c:')) r.categoria=v.slice(2); else if(v.startsWith('s:')) r.simulacro_id=parseInt(v.slice(2));
-  const {error}=await db.from('accesos').insert(r);
+function accAlcObj(v){ const r={categoria:null,simulacro_id:null}; if(v.startsWith('c:')) r.categoria=v.slice(2); else if(v.startsWith('s:')) r.simulacro_id=parseInt(v.slice(2)); return r; }
+function accEstado(u){
+  const A=acc.accesos.filter(x=>x.user_id===u.user_id);
+  const M=acc.miembros.filter(x=>x.user_id===u.user_id).map(m=>acc.colegios.find(c=>c.id===m.colegio_id)).filter(Boolean);
+  const ok=A.some(x=>vig(x.vence))||M.some(c=>c.activo&&vig(c.vence));
+  return {A,M,estado: ok?'con':((A.length+M.length)?'venc':'sin')};
+}
+function accFiltrados(){
+  const q=acc.q.toLowerCase();
+  return acc.usuarios.map(u=>({u,...accEstado(u)})).filter(i=>(acc.filtro==='todos'||i.estado===acc.filtro)&&(!q||((i.u.nombre||'')+' '+(i.u.email||'')).toLowerCase().includes(q)));
+}
+function renderUsuarios(){
+  const todos=acc.usuarios.map(u=>({u,...accEstado(u)})), cnt={sin:0,con:0,venc:0}; todos.forEach(i=>cnt[i.estado]++);
+  const pa=document.getElementById('acc-alc')?.value, pv=document.getElementById('acc-vence')?.value||'';
+  const tab=(k,t)=>`<button class="evo-tab ${acc.filtro===k?'activo':''}" onclick="acc.filtro='${k}';acc.lim=50;acc.sel.clear();renderAcc()">${t}</button>`;
+  document.getElementById('accesos-content').innerHTML=`
+   <div class="evo-tabs" style="max-width:none;margin-bottom:12px">${tab('sin','⏳ Sin acceso ('+cnt.sin+')')}${tab('con','✅ Con acceso ('+cnt.con+')')}${tab('venc','⌛ Vencidos ('+cnt.venc+')')}${tab('todos','Todos ('+todos.length+')')}</div>
+   <div class="cmp-card" style="padding:14px"><div class="cmp-h" style="margin-bottom:10px">Dar acceso · elige qué y hasta cuándo, luego usa el botón de cada fila o marca varios</div>
+    <div class="cmp-row"><select id="acc-alc" style="margin:0">${accOpts(true)}</select><input type="date" class="inp" id="acc-vence" style="margin:0" value="${pv}"></div>
+    <div class="cmp-btns" style="margin-top:8px"><button class="cmp-btn" onclick="accDias(30)">+30 días</button><button class="cmp-btn" onclick="accDias(90)">+90 días</button><button class="cmp-btn" onclick="accDias(365)">+1 año</button><button class="cmp-btn" onclick="accDias(0)">Sin vencimiento</button></div>
+    <div class="cmp-btns" style="margin-top:8px"><button class="cmp-btn" onclick="accSelTodos()">☑️ Marcar todos los de la lista</button><button class="cmp-btn" style="border-color:var(--green);color:var(--green)" onclick="accDarSel()">✅ Dar acceso a marcados (<span id="acc-nsel">${acc.sel.size}</span>)</button></div></div>
+   <input class="inp" placeholder="🔍 Buscar por nombre o correo..." value="${escapeHtml(acc.q)}" oninput="acc.q=this.value;acc.lim=50;accLista()">
+   <div class="cmp-card" id="acc-lista"></div>`;
+  if(pa) document.getElementById('acc-alc').value=pa;
+  accLista();
+}
+function accLista(){
+  const lista=accFiltrados(), vis=lista.slice(0,acc.lim);
+  const B={sin:['⏳ Sin acceso','var(--gold)'],con:['✅ Con acceso','var(--green)'],venc:['⌛ Vencido','var(--red)']};
+  document.getElementById('acc-lista').innerHTML=(vis.map(i=>{
+    const id=i.u.user_id;
+    const chips=i.A.map(x=>`<span class="cmp-chip">${accAlc(x)} · ${x.vence?(vig(x.vence)?'hasta ':'venció ')+x.vence:'sin vencimiento'}<button onclick="accQuitar(${x.id})">✕</button></span>`).join('')+i.M.map(g=>`<span class="cmp-chip">🏫 ${escapeHtml(g.nombre)}<button onclick="colQuitarMiembro(${g.id},'${id}')">✕</button></span>`).join('');
+    return `<div class="cmp-item" style="padding:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:230px;cursor:pointer"><input type="checkbox" style="margin-top:4px" ${acc.sel.has(id)?'checked':''} onchange="accSel('${id}',this.checked)"><div><div class="cmp-item-t" style="font-size:14px">${escapeHtml(i.u.nombre||'Sin nombre')}</div><div class="cmp-item-m">${escapeHtml(i.u.email||'')} · registrado ${cmpFmtF(i.u.registrado)}</div>${chips?`<div class="cmp-chips" style="margin:6px 0 0">${chips}</div>`:''}</div></label><div class="cmp-btns" style="align-items:center"><span style="font-size:12px;font-weight:700;color:${B[i.estado][1]}">${B[i.estado][0]}</span><button class="cmp-btn" onclick="accAplicar(['${id}'])">✅ Dar acceso</button></div></div>`;
+  }).join('')||'<div class="cmp-item-m" style="padding:14px;text-align:center">Nadie en esta lista 🎉</div>')+(lista.length>acc.lim?`<button class="cmp-btn" style="width:100%;margin-top:10px" onclick="acc.lim+=50;accLista()">Ver más (${lista.length-acc.lim} restantes)</button>`:'');
+}
+function accNsel(){ const e=document.getElementById('acc-nsel'); if(e) e.textContent=acc.sel.size; }
+function accSel(id,on){ if(on) acc.sel.add(id); else acc.sel.delete(id); accNsel(); }
+function accSelTodos(){ accFiltrados().forEach(i=>acc.sel.add(i.u.user_id)); accLista(); accNsel(); }
+function accDias(d){ const i=document.getElementById('acc-vence'); if(!d){ i.value=''; return; } const f=new Date(); f.setDate(f.getDate()+d); i.value=f.toISOString().slice(0,10); }
+function accDarSel(){ const ids=[...acc.sel]; if(!ids.length){ toast('Marca al menos una persona','⚠️'); return; } accAplicar(ids); }
+async function accAplicar(ids){
+  const v=document.getElementById('acc-alc').value, f=document.getElementById('acc-vence').value||null;
+  let error;
+  if(v.startsWith('g:')) ({error}=await db.from('miembros_colegio').upsert(ids.map(u=>({colegio_id:parseInt(v.slice(2)),user_id:u})),{onConflict:'colegio_id,user_id',ignoreDuplicates:true}));
+  else ({error}=await db.from('accesos').insert(ids.map(u=>({user_id:u,...accAlcObj(v),vence:f}))));
   if(error){ toast(error.message,'⚠️'); return; }
-  toast('Acceso concedido','✅'); cargarAccesos();
+  acc.sel.clear(); toast('Acceso concedido ('+ids.length+')','✅'); cargarAccesos();
 }
-async function accQuitar(id){
-  if(!confirm('¿Quitar este acceso?')) return;
-  const {error}=await db.from('accesos').delete().eq('id',id);
+async function accQuitar(id){ if(!confirm('¿Quitar este acceso?')) return; const {error}=await db.from('accesos').delete().eq('id',id); if(error){ toast(error.message,'⚠️'); return; } cargarAccesos(); }
+async function colQuitarMiembro(cid,uid){ if(!confirm('¿Sacar a esta persona del colegio?')) return; const {error}=await db.from('miembros_colegio').delete().eq('colegio_id',cid).eq('user_id',uid); if(error){ toast(error.message,'⚠️'); return; } cargarAccesos(); }
+function renderColegios(){
+  const pn=document.getElementById('col-n')?.value||'', pa=document.getElementById('col-a')?.value, pv=document.getElementById('col-v')?.value||'';
+  document.getElementById('accesos-content').innerHTML=`
+   <div class="cmp-card"><div class="cmp-h">Crear colegio / grupo con link</div>
+    <input class="inp" id="col-n" maxlength="80" placeholder="Nombre (ej. Colegio San José)" value="${escapeHtml(pn)}">
+    <div class="cmp-row"><select id="col-a" style="margin:0">${accOpts(false)}</select><input type="date" class="inp" id="col-v" style="margin:0" value="${pv}"></div>
+    <div class="cmp-item-m" style="margin:8px 0 12px">Quien entre con el link queda en el grupo y ve lo que elijas hasta la fecha de vencimiento (vacío = sin vencimiento). Luego puedes activar, desactivar o extender el grupo completo con un clic.</div>
+    <button class="btn btn-primary" onclick="colCrear()">🔗 Crear link del colegio</button></div>
+   ${acc.colegios.map(g=>{
+     const ms=acc.miembros.filter(m=>m.colegio_id===g.id), us=ms.map(m=>acc.usuarios.find(u=>u.user_id===m.user_id)).filter(Boolean), link=colLink(g.token);
+     return `<div class="cmp-card ${g.activo?'':'cmp-off'}"><div class="cmp-item-t">🏫 ${escapeHtml(g.nombre)}</div>
+      <div class="cmp-item-m">${accAlc(g)} · ${g.vence?(vig(g.vence)?'Vence el ':'Venció el ')+g.vence:'Sin vencimiento'} · ${ms.length} miembro${ms.length!==1?'s':''} · ${g.activo?'🟢 activo':'🔴 desactivado'}</div>
+      <div class="cmp-link-val">${link}</div>
+      <div class="cmp-btns"><button class="cmp-btn" onclick="cmpCopiar('${link}')">📋 Copiar link</button><button class="cmp-btn wa" onclick="colWA(${g.id})">💬 WhatsApp</button><button class="cmp-btn" onclick="colUpd(${g.id},{activo:${!g.activo}})">${g.activo?'⏸️ Desactivar':'▶️ Activar'}</button><button class="cmp-btn" onclick="colExt(${g.id},30)">+30 días</button><button class="cmp-btn" onclick="colExt(${g.id},90)">+90 días</button><button class="cmp-btn" onclick="colExt(${g.id},365)">+1 año</button><input type="date" class="inp" style="margin:0;width:auto;padding:6px 8px;font-size:12px" value="${g.vence||''}" onchange="colUpd(${g.id},{vence:this.value||null})"><button class="cmp-btn" onclick="acc.open[${g.id}]=!acc.open[${g.id}];renderColegios()">👥 Miembros</button><button class="cmp-btn del" onclick="colBorrar(${g.id})">🗑️</button></div>
+      ${acc.open[g.id]?`<div style="margin-top:10px">${us.map(u=>`<div class="cmp-item" style="padding:6px 0"><div>${escapeHtml(u.nombre||'Sin nombre')}<div class="cmp-item-m">${escapeHtml(u.email||'')}</div></div><button class="cmp-btn del" onclick="colQuitarMiembro(${g.id},'${u.user_id}')">Quitar</button></div>`).join('')||'<div class="cmp-item-m">Aún nadie se ha unido.</div>'}</div>`:''}</div>`;
+   }).join('')}`;
+  if(pa) document.getElementById('col-a').value=pa;
+}
+async function colCrear(){
+  const n=document.getElementById('col-n').value.trim();
+  if(n.length<2){ toast('Escribe el nombre del colegio','⚠️'); return; }
+  const {error}=await db.from('colegios').insert({nombre:n,token:cmpToken(),...accAlcObj(document.getElementById('col-a').value),vence:document.getElementById('col-v').value||null});
   if(error){ toast(error.message,'⚠️'); return; }
-  cargarAccesos();
+  document.getElementById('col-n').value=''; toast('Colegio creado','✅'); cargarAccesos();
 }
+async function colUpd(id,obj){ const {error}=await db.from('colegios').update(obj).eq('id',id); if(error){ toast(error.message,'⚠️'); return; } cargarAccesos(); }
+function colExt(id,d){ const g=acc.colegios.find(x=>x.id===id); const b=(g.vence&&g.vence>hoyS())?new Date(g.vence+'T00:00:00'):new Date(); b.setDate(b.getDate()+d); colUpd(id,{vence:b.toISOString().slice(0,10)}); }
+function colWA(id){ const g=acc.colegios.find(x=>x.id===id); window.open('https://wa.me/?text='+encodeURIComponent('Simulacros ICFES · '+g.nombre+'\n'+colLink(g.token)),'_blank'); }
+async function colBorrar(id){ if(!confirm('¿Borrar este colegio? Sus miembros pierden el acceso que venía del grupo.')) return; const {error}=await db.from('colegios').delete().eq('id',id); if(error){ toast(error.message,'⚠️'); return; } cargarAccesos(); }
 </script>
 </body>
 </html>
