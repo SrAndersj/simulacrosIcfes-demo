@@ -871,6 +871,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .bloque-situacion td,.texto-pregunta td{padding:9px 10px;border:1px solid var(--border);text-align:center}
 .bloque-situacion sub,.bloque-situacion sup,.texto-pregunta sub,.texto-pregunta sup,.opcion-texto sub,.opcion-texto sup,.explicacion-box sub,.explicacion-box sup{font-size:.75em}
 .bloque-situacion img,.texto-pregunta img{max-width:100%}
+.tal-doc{background:#fff;color:#111;padding:22px 26px;border-radius:10px;line-height:1.65;font-size:15px;margin-top:14px;max-height:70vh;overflow:auto}.tal-doc h2,.tal-doc h3{color:#0b3d38;margin:14px 0 6px}.tal-doc table{border-collapse:collapse;margin:8px 0}.tal-doc td,.tal-doc th{border:1px solid #999;padding:4px 8px}
 </style>
 </head>
 <body>
@@ -934,6 +935,7 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
       <button class="btn-salir" id="nav-compartir-btn" onclick="mostrar('compartir')" title="Compartir simulacro por link" style="color:var(--green);border-color:rgba(52,211,153,0.4)">📤</button>
       <button class="btn-salir" id="nav-admin-btn" onclick="mostrar('admin')" title="Panel de admin" style="color:#ff6b9d;border-color:rgba(255,107,157,0.4);display:none">🛠️</button>
       <button class="btn-salir" id="nav-accesos-btn" onclick="mostrar('accesos')" title="Accesos y pagos" style="color:var(--gold);border-color:rgba(251,191,36,0.4);display:none">🔑</button>
+      <button class="btn-salir" id="nav-taller-btn" onclick="mostrar('taller')" title="Talleres con IA" style="color:#a3e635;border-color:rgba(163,230,53,0.4);display:none">🧑‍🏫</button>
       <img class="navbar-avatar" id="nav-avatar" src="" onclick="mostrar('dashboard')" title="Mi progreso">
       <button class="btn-salir" onclick="cerrarSesion()">Salir</button>
     </div>
@@ -1225,6 +1227,12 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
     <div class="evo-tabs" style="max-width:380px"><button class="evo-tab activo" data-acc="usuarios" onclick="accTab('usuarios')">👥 Usuarios</button><button class="evo-tab" data-acc="colegios" onclick="accTab('colegios')">🏫 Colegios</button></div>
     <div id="accesos-content"></div>
   </div>
+</div>
+
+<!-- TALLERES IA (solo admin) -->
+<div id="screen-taller" class="screen">
+  <nav class="navbar"><div class="navbar-logo">🧑‍🏫 Talleres con IA</div><div class="navbar-user"><button class="btn-salir" onclick="mostrar('inicio')">← Volver</button></div></nav>
+  <div class="cmp-body" id="taller-content"></div>
 </div>
 
 <!-- COMPARTIR (solo admin) -->
@@ -1989,7 +1997,7 @@ function toast(msg, icon='🎉'){ document.getElementById('t-msg').textContent=m
 
 
 // ── PANTALLAS ──
-function mostrar(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('screen-'+id).classList.add('active'); if(id==='dashboard')cargarDashboard(); if(id==='ranking')cargarRanking(); if(id==='refuerzo')cargarRefuerzo(); if(id==='evolucion')cargarEvolucion(); if(id==='admin')cargarAdmin(); if(id==='avatar')cargarAvatarScreen(); if(id==='compartir')cargarCompartir(); if(id==='accesos')cargarAccesos(); if(id==='inicio')chequearAcceso(); window.scrollTo(0,0); }
+function mostrar(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById('screen-'+id).classList.add('active'); if(id==='dashboard')cargarDashboard(); if(id==='ranking')cargarRanking(); if(id==='refuerzo')cargarRefuerzo(); if(id==='evolucion')cargarEvolucion(); if(id==='admin')cargarAdmin(); if(id==='avatar')cargarAvatarScreen(); if(id==='compartir')cargarCompartir(); if(id==='accesos')cargarAccesos(); if(id==='taller')cargarTaller(); if(id==='inicio')chequearAcceso(); window.scrollTo(0,0); }
 
 // ════════════════════════════════════════════════
 // AUTENTICACIÓN - flujo unificado y a prueba de races
@@ -2015,6 +2023,7 @@ async function aplicarSesion(session, source) {
     const btnAdmin = document.getElementById('nav-admin-btn');
     if(btnAdmin) btnAdmin.style.display = esAdmin() ? '' : 'none';
     const btnAcc = document.getElementById('nav-accesos-btn'); if(btnAcc) btnAcc.style.display = esAdmin() ? '' : 'none';
+    const btnTal = document.getElementById('nav-taller-btn'); if(btnTal) btnTal.style.display = esAdmin() ? '' : 'none';
     const btnCmp = document.getElementById('nav-compartir-btn');
     if(btnCmp) btnCmp.style.display = esAdmin() ? '' : 'none';
 
@@ -5241,6 +5250,116 @@ async function colUpd(id,obj){ const {error}=await db.from('colegios').update(ob
 function colExt(id,d){ const g=acc.colegios.find(x=>x.id===id); const b=(g.vence&&g.vence>hoyS())?new Date(g.vence+'T00:00:00'):new Date(); b.setDate(b.getDate()+d); colUpd(id,{vence:b.toISOString().slice(0,10)}); }
 function colWA(id){ const g=acc.colegios.find(x=>x.id===id); window.open('https://wa.me/?text='+encodeURIComponent('Simulacros ICFES · '+g.nombre+'\n'+colLink(g.token)),'_blank'); }
 async function colBorrar(id){ if(!confirm('¿Borrar este colegio? Sus miembros pierden el acceso que venía del grupo.')) return; const {error}=await db.from('colegios').delete().eq('id',id); if(error){ toast(error.message,'⚠️'); return; } cargarAccesos(); }
+// ═══ TALLERES CON IA (solo admin) ═══
+const tal={pregs:[],analisis:{},talleres:[],sel:new Set(),sim:'todos',sims:[],temas:[],cargado:false};
+const limpiarJson=s=>String(s).replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim();
+const limpiarHtml=s=>String(s).replace(/^\s*```(?:html)?/i,'').replace(/```\s*$/,'').replace(/<(script|iframe|style|object)[\s\S]*?<\/\1>/gi,'').replace(/\son\w+="[^"]*"/gi,'');
+const talTxt=p=>`ID ${p.id} | Pregunta ${p.numero}\n${p.bloques&&p.bloques.situacion?'Situación: '+cmpStrip(p.bloques.situacion).slice(0,700)+'\n':''}Enunciado: ${cmpStrip(p.pregunta)}\nA) ${cmpStrip(p.opcion_a)} B) ${cmpStrip(p.opcion_b)} C) ${cmpStrip(p.opcion_c)} D) ${cmpStrip(p.opcion_d)}\nCorrecta: ${p.respuesta_correcta}${p.descriptor?'\nDescriptor: '+p.descriptor:''}`;
+async function talIA(prompt,json){
+  const {data,error}=await db.functions.invoke('ia',{body:{prompt,json}});
+  if(error){ let m=error.message; try{ const b=await error.context.json(); if(b&&b.error) m=b.error; }catch(e){} throw new Error(m); }
+  if(data&&data.error) throw new Error(data.error);
+  return (data&&data.text)||'';
+}
+async function cargarTaller(){
+  if(!esAdmin()) return;
+  const c=document.getElementById('taller-content');
+  if(!tal.cargado) c.innerHTML='<div class="cargando"><div class="spinner"></div> Cargando...</div>';
+  const [s,p,a,t]=await Promise.all([
+    db.from('simulacros').select('id,numero,titulo').order('numero'),
+    db.from('preguntas').select('id,numero,pregunta,opcion_a,opcion_b,opcion_c,opcion_d,respuesta_correcta,descriptor,simulacro_id,bloques(bloque_num,situacion)').order('numero').limit(2000),
+    db.from('analisis_ia').select('*'),
+    db.from('talleres').select('id,titulo,html,created_at').order('created_at',{ascending:false})]);
+  const err=s.error||p.error||a.error||t.error;
+  if(err){ c.innerHTML='<div class="cargando">Error: '+escapeHtml(err.message)+'</div>'; return; }
+  tal.sims=s.data||[]; tal.pregs=p.data||[]; tal.talleres=t.data||[]; tal.analisis={}; (a.data||[]).forEach(x=>tal.analisis[x.pregunta_id]=x); tal.cargado=true;
+  renderTaller();
+}
+function talScope(){
+  const ord=id=>{ const s=tal.sims.find(x=>x.id===id); return s?s.numero:0; };
+  return tal.pregs.filter(p=>tal.sim==='todos'||String(p.simulacro_id)===tal.sim).sort((x,y)=>ord(x.simulacro_id)-ord(y.simulacro_id)||x.numero-y.numero);
+}
+function renderTaller(){
+  const v=id=>{ const e=document.getElementById(id); return e?e.value:''; };
+  const pn=v('tal-cant')||'10', pl=v('tal-nivel')||'similar', pe=v('tal-enf')||'taller', pt=v('tal-titulo'), px=v('tal-extra');
+  document.getElementById('taller-content').innerHTML=`
+   <div class="cmp-card"><div class="cmp-h">1 · Elige qué analizar</div>
+    <select id="tal-sim" onchange="tal.sim=this.value;tal.sel.clear();talLista()"><option value="todos">🌐 Todos los simulacros</option>${tal.sims.map(s=>`<option value="${s.id}" ${String(s.id)===tal.sim?'selected':''}>${escapeHtml(s.titulo)}</option>`).join('')}</select>
+    <div class="cmp-btns"><button class="cmp-btn" onclick="talAnalizar()">🔍 Extraer temas con IA</button><button class="cmp-btn" onclick="talSelTodas()">☑️ Marcar todas</button><button class="cmp-btn" onclick="tal.sel.clear();talLista()">Limpiar</button></div>
+    <div class="cmp-item-m" id="tal-prog" style="margin:8px 0">Sin marcar: analiza solo las preguntas sin temas. Marcadas: las vuelve a analizar.</div>
+    <div class="campo-label">Temas detectados (toca uno para marcar sus preguntas)</div><div class="cmp-chips" id="tal-temas"></div>
+    <div class="cmp-preguntas" id="tal-lista"></div></div>
+   <div class="cmp-card"><div class="cmp-h">2 · Generar taller con las <span id="tal-n">0</span> preguntas marcadas</div>
+    <div class="cmp-row"><select id="tal-cant" style="margin:0">${[5,10,15,20].map(n=>`<option ${String(n)===pn?'selected':''}>${n}</option>`).join('')}</select>
+     <select id="tal-nivel" style="margin:0">${[['similar','Nivel similar'],['facil','Más fácil'],['dificil','Más difícil']].map(a=>`<option value="${a[0]}" ${a[0]===pl?'selected':''}>${a[1]}</option>`).join('')}</select>
+     <select id="tal-enf" style="margin:0"><option value="taller" ${pe==='taller'?'selected':''}>Solo taller de práctica</option><option value="guia" ${pe==='guia'?'selected':''}>Guía de clase + taller</option></select></div>
+    <textarea class="inp" id="tal-extra" rows="2" placeholder="Instrucciones extra (opcional): grado, tiempo de clase, enfoque..." style="margin-top:12px">${escapeHtml(px)}</textarea>
+    <button class="btn btn-primary" id="tal-gen" onclick="talGenerar()">✨ Generar taller</button>
+    <div id="tal-out"></div></div>
+   <div class="cmp-card"><div class="cmp-h">3 · Talleres guardados</div><div id="tal-guardados"></div></div>`;
+  document.getElementById('tal-titulo')&&0; talLista(); talGuardados();
+}
+function talLista(){
+  const lista=talScope();
+  const conteo={}; lista.forEach(p=>(tal.analisis[p.id]?tal.analisis[p.id].temas:[]).forEach(t=>conteo[t]=(conteo[t]||0)+1));
+  tal.temas=Object.entries(conteo).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('tal-temas').innerHTML=tal.temas.map((t,i)=>`<span class="cmp-chip" style="cursor:pointer" onclick="talPorTema(${i})">${escapeHtml(t[0])} · ${t[1]}</span>`).join('')||'<span class="cmp-item-m">Aún sin temas: toca "Extraer temas con IA".</span>';
+  document.getElementById('tal-lista').innerHTML=lista.map(p=>{
+    const a=tal.analisis[p.id], s=tal.sims.find(x=>x.id===p.simulacro_id);
+    return `<label class="cmp-preg ${tal.sel.has(p.id)?'sel':''}"><input type="checkbox" ${tal.sel.has(p.id)?'checked':''} onchange="talSel(${p.id},this.checked)"><span class="cmp-tag">S${s?s.numero:'?'}·P${p.numero}</span><span>${escapeHtml(cmpStrip(p.pregunta).slice(0,130))}${a?`<br><small style="color:var(--accent)">${escapeHtml((a.temas||[]).join(' · '))}${a.dificultad?' · '+escapeHtml(a.dificultad):''}</small>`:''}</span></label>`;
+  }).join('')||'<div class="cargando">No hay preguntas.</div>';
+  const n=document.getElementById('tal-n'); if(n) n.textContent=tal.sel.size;
+}
+function talSel(id,on){ if(on) tal.sel.add(id); else tal.sel.delete(id); talLista(); }
+function talSelTodas(){ talScope().forEach(p=>tal.sel.add(p.id)); talLista(); }
+function talPorTema(i){ const t=tal.temas[i][0]; talScope().forEach(p=>{ const a=tal.analisis[p.id]; if(a&&a.temas.includes(t)) tal.sel.add(p.id); }); talLista(); }
+async function talAnalizar(){
+  const base=tal.sel.size?talScope().filter(p=>tal.sel.has(p.id)):talScope().filter(p=>!tal.analisis[p.id]);
+  const prog=document.getElementById('tal-prog');
+  if(!base.length){ toast('Todo está analizado','✅'); return; }
+  let hechas=0;
+  for(let i=0;i<base.length;i+=8){
+    const lote=base.slice(i,i+8);
+    prog.textContent=`⏳ Analizando ${i+1}–${i+lote.length} de ${base.length}...`;
+    const prompt='Eres experto en evaluación ICFES Saber, área Ciencias Naturales. Para cada pregunta identifica: "temas" (1 a 3 temas curriculares concisos, por ejemplo "Ciclo del agua" o "Métodos de separación de mezclas"; usa los mismos nombres para preguntas parecidas), "concepto" (el concepto o habilidad central en una frase) y "dificultad" ("baja", "media" o "alta"). Responde SOLO un arreglo JSON: [{"id":número,"temas":["..."],"concepto":"...","dificultad":"media"}].\n\nPreguntas:\n\n'+lote.map(talTxt).join('\n\n---\n\n');
+    try{
+      const arr=JSON.parse(limpiarJson(await talIA(prompt,true)));
+      const rows=arr.filter(x=>lote.some(p=>p.id===x.id)).map(x=>({pregunta_id:x.id,temas:(x.temas||[]).slice(0,3).map(String),concepto:x.concepto||null,dificultad:x.dificultad||null,updated_at:new Date().toISOString()}));
+      const {error}=await db.from('analisis_ia').upsert(rows,{onConflict:'pregunta_id'});
+      if(error) throw error;
+      rows.forEach(r=>tal.analisis[r.pregunta_id]=r); hechas+=rows.length; talLista();
+    }catch(e){ prog.textContent='⚠️ '+(e.message||e); toast('Error: '+(e.message||e),'⚠️'); return; }
+  }
+  prog.textContent=`✅ ${hechas} preguntas analizadas.`;
+}
+async function talGenerar(){
+  const base=talScope().filter(p=>tal.sel.has(p.id));
+  if(!base.length){ toast('Marca al menos una pregunta','⚠️'); return; }
+  const n=document.getElementById('tal-cant').value, nivel=document.getElementById('tal-nivel').value, enf=document.getElementById('tal-enf').value, extra=document.getElementById('tal-extra').value.trim();
+  const temas=[...new Set(base.flatMap(p=>(tal.analisis[p.id]?tal.analisis[p.id].temas:[])))];
+  const nv={similar:'del mismo nivel de dificultad',facil:'un poco más fáciles',dificil:'un poco más difíciles'}[nivel];
+  const prompt=`Eres un docente experto en Ciencias Naturales y en pruebas ICFES Saber. Con base en estas preguntas de referencia${temas.length?' (temas: '+temas.join('; ')+')':''}, prepara material para dar clase.\n\n${enf==='guia'?'PRIMERO una GUÍA PARA LA CLASE: objetivos, conceptos clave a explicar, 3 preguntas orientadoras y una actividad práctica breve. LUEGO el taller.\n':''}TALLER: crea ${n} preguntas ORIGINALES (no copies las de referencia) ${nv}, estilo ICFES: situación breve cuando haga falta, 4 opciones A–D y una sola correcta, en español de Colombia. Al final agrega "Clave de respuestas" con una explicación breve de cada una.${extra?'\nIndicaciones del docente: '+extra:''}\n\nFormato: responde SOLO con HTML simple (h2, h3, p, ol, ul, li, table, tr, th, td, strong, em, sub, sup). Sin html/body, sin estilos, sin markdown, sin bloques de código.\n\nPreguntas de referencia:\n\n`+base.slice(0,25).map(talTxt).join('\n\n---\n\n');
+  const btn=document.getElementById('tal-gen'), out=document.getElementById('tal-out');
+  btn.disabled=true; btn.textContent='⏳ Generando...';
+  try{
+    const html=limpiarHtml(await talIA(prompt,false));
+    out.innerHTML=`<div class="cmp-btns" style="margin-top:14px"><input type="text" class="inp" id="tal-titulo" maxlength="80" placeholder="Título para guardar" style="margin:0;flex:2" value="Taller · ${escapeHtml(temas.slice(0,2).join(' y ')||'Ciencias Naturales')}"><button class="cmp-btn" onclick="talGuardar()">💾 Guardar</button><button class="cmp-btn" onclick="talCopiar()">📋 Copiar</button><button class="cmp-btn" onclick="talImprimir()">🖨️ Imprimir / PDF</button></div><div class="cmp-item-m" style="margin-top:6px">Puedes editar el texto directamente antes de guardar o imprimir.</div><div class="tal-doc" id="tal-doc" contenteditable="true">${html}</div>`;
+  }catch(e){ toast('Error: '+(e.message||e),'⚠️'); out.innerHTML=`<div class="error-msg" style="display:block;margin-top:12px">${escapeHtml(e.message||String(e))}</div>`; }
+  btn.disabled=false; btn.textContent='✨ Generar taller';
+}
+async function talGuardar(){
+  const titulo=document.getElementById('tal-titulo').value.trim()||'Taller sin título';
+  const {error}=await db.from('talleres').insert({titulo,html:document.getElementById('tal-doc').innerHTML});
+  if(error){ toast(error.message,'⚠️'); return; }
+  toast('Taller guardado','✅'); const {data}=await db.from('talleres').select('id,titulo,html,created_at').order('created_at',{ascending:false}); tal.talleres=data||[]; talGuardados();
+}
+async function talCopiar(){ try{ await navigator.clipboard.writeText(document.getElementById('tal-doc').innerText); toast('Copiado','📋'); }catch(e){ toast('No se pudo copiar','⚠️'); } }
+function talImprimir(){ const w=window.open('','_blank'); w.document.write('<html><head><meta charset="utf-8"><title>Taller</title><style>body{font-family:Arial,sans-serif;line-height:1.55;margin:28px;color:#111}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px 8px}</style></head><body>'+document.getElementById('tal-doc').innerHTML+'</body></html>'); w.document.close(); w.focus(); setTimeout(()=>w.print(),400); }
+function talGuardados(){
+  document.getElementById('tal-guardados').innerHTML=tal.talleres.map(t=>`<div class="cmp-item"><div><div class="cmp-item-t" style="font-size:14px">${escapeHtml(t.titulo)}</div><div class="cmp-item-m">${cmpFmtF(t.created_at)}</div></div><div class="cmp-btns"><button class="cmp-btn" onclick="talAbrir(${t.id})">📂 Abrir</button><button class="cmp-btn del" onclick="talBorrar(${t.id})">🗑️</button></div></div>`).join('')||'<div class="cmp-item-m">Aún no has guardado talleres.</div>';
+}
+function talAbrir(id){ const t=tal.talleres.find(x=>x.id===id); if(!t) return; document.getElementById('tal-out').innerHTML=`<div class="cmp-btns" style="margin-top:14px"><button class="cmp-btn" onclick="talCopiar()">📋 Copiar</button><button class="cmp-btn" onclick="talImprimir()">🖨️ Imprimir / PDF</button></div><div class="tal-doc" id="tal-doc" contenteditable="true">${limpiarHtml(t.html)}</div>`; document.getElementById('tal-out').scrollIntoView({behavior:'smooth'}); }
+async function talBorrar(id){ if(!confirm('¿Borrar este taller?')) return; const {error}=await db.from('talleres').delete().eq('id',id); if(error){ toast(error.message,'⚠️'); return; } tal.talleres=tal.talleres.filter(x=>x.id!==id); talGuardados(); }
 </script>
 </body>
 </html>
