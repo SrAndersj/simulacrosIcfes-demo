@@ -1328,7 +1328,7 @@ function esAdmin(){ return _esAdmin; }
 // Link compartido: https://tusitio/?s=TOKEN  → modo invitado, sin login
 // MODO DEMO: token de un link creado desde 📤 Compartir (10 preguntas de grado 6°).
 // Pega aquí el token del link (lo que va después de ?s=). Vacío = botón demo oculto.
-const DEMO_TOKEN = '';
+const DEMO_TOKEN = 'demo6mozilla';
 const SHARE_TOKEN = new URLSearchParams(window.location.search).get('s');
 const ES_DEMO = !!DEMO_TOKEN && SHARE_TOKEN === DEMO_TOKEN;
 document.addEventListener('DOMContentLoaded', () => { if(DEMO_TOKEN){ const b=document.getElementById('btn-demo'), n=document.getElementById('demo-nota'); if(b) b.style.display=''; if(n) n.style.display=''; } });
